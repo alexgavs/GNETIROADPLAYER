@@ -14,7 +14,7 @@ jobs:
             package: macOS-universal
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: cargo test --locked && cargo build --release --locked
@@ -28,7 +28,7 @@ jobs:
             rustup target add x86_64-apple-darwin aarch64-apple-darwin
             cargo build --release --locked --target x86_64-apple-darwin --target aarch64-apple-darwin
             lipo -create target/*-apple-darwin/release/jdr-player -output "$pkg/jdr-player"
-            lipo -verify_arch arm64 x86_64 "$pkg/jdr-player"
+            lipo "$pkg/jdr-player" -verify_arch arm64 x86_64
             codesign --force --sign - "$pkg/jdr-player"
             codesign --verify "$pkg/jdr-player"
           else
@@ -42,7 +42,7 @@ jobs:
           if "$pkg/jdr-player" --prepare test.mp4 prepared; then exit 1; fi
           cp README.md "$pkg/"
           tar -czf "$pkg.tar.gz" "$pkg"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.package }}
           path: '*.tar.gz'

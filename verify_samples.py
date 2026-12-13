@@ -1,6 +1,7 @@
 """Read-only integration checks against the user's recordings and installed FFmpeg."""
 from pathlib import Path
 import json
+import os
 import argparse
 import tempfile
 import subprocess
@@ -8,7 +9,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--exe', type=Path, default=ROOT / 'target/release/jdr-player.exe')
+parser.add_argument('--exe', type=Path, default=ROOT / 'target/release' / ('jdr-player.exe' if os.name == 'nt' else 'jdr-player'))
 parser.add_argument('--samples', type=Path, required=True)
 parser.add_argument('--damaged', type=Path, required=True)
 args = parser.parse_args()

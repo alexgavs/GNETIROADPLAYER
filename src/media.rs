@@ -397,6 +397,36 @@ mod tests {
         assert!(parse(&b).is_err());
     }
     #[test]
+    fn zeroed_header_uses_event_header_count() {
+        // Damaged G-ON3 files: bytes 0..1024 are zero, the event header at 1536
+        // still declares the packet count and a packet index follows the media.
+        let mut b = sample();
+        let packet = |ch: &[u8; 2], kind: &[u8; 2], payload: &[u8]| {
+            let mut h = b[2048..2076].to_vec();
+            h[..2].copy_from_slice(ch);
+            h[2..4].copy_from_slice(kind);
+            h[4..8].copy_from_slice(&(payload.len() as u32).to_le_bytes());
+            [h, payload.to_vec()].concat()
+        };
+        let extra = [
+            packet(b"01", b"VI", &[0, 0, 0, 1, 0x40, 1]),
+            packet(b"00", b"AD", &[0; 16]),
+            packet(b"02", b"SE", &[1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0]),
+        ]
+        .concat();
+        b.extend(extra);
+        b[1536..1540].copy_from_slice(b"1BEJ");
+        b[1540..1544].copy_from_slice(&4u32.to_le_bytes());
+        // Walking past the declared count would hit this and fail.
+        b.extend(b"99XX index entries");
+        let r = parse(&b).unwrap();
+        assert!(r.missing_header);
+        assert_eq!(r.audio_rate, 8000);
+        assert_eq!(r.packets.len(), 4);
+        assert_eq!(r.frames, [1, 1, 0]);
+        assert_eq!(r.telemetry.sensor, vec![[0., 1., 2., 3.]]);
+    }
+    #[test]
     fn midnight() {
         let mut a = sample();
         a[2068..2074].copy_from_slice(&[23, 0, 59, 0, 59, 0]);

@@ -4,8 +4,15 @@ version = "0.1.0"
 edition = "2021"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_Security_Cryptography", "Win32_System_LibraryLoader", "Win32_System_SystemServices", "Win32_System_WindowsProgramming", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_UI_Controls", "Win32_UI_Controls_Dialogs", "Win32_UI_Shell"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win32_System_WindowsProgramming"] }
 
 [profile.release]
 lto = true
 strip = true
+
+[dependencies]
+eframe = "0.38.0"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+libloading = "0.9.1"
+rfd = "0.18.0"
+ureq = { version = "3.6.0", default-features = false, features = ["native-tls-no-default"] }

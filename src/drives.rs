@@ -4,17 +4,17 @@ use std::{
     io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
 };
-use windows_sys::Win32::{
-    Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives},
-    System::WindowsProgramming::{DRIVE_FIXED, DRIVE_REMOTE, DRIVE_REMOVABLE},
-};
-
 #[derive(Clone)]
 pub struct Drive {
     pub path: PathBuf,
     pub removable: bool,
 }
+#[cfg(windows)]
 pub fn list() -> Vec<Drive> {
+    use windows_sys::Win32::{
+        Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives},
+        System::WindowsProgramming::{DRIVE_FIXED, DRIVE_REMOTE, DRIVE_REMOVABLE},
+    };
     unsafe {
         let mask = GetLogicalDrives();
         (0..26)
@@ -34,6 +34,32 @@ pub fn list() -> Vec<Drive> {
             })
             .collect()
     }
+}
+/// Mounted volumes: /Volumes on macOS, the usual automount folders on Linux.
+#[cfg(not(windows))]
+pub fn list() -> Vec<Drive> {
+    let user = std::env::var("USER").unwrap_or_default();
+    let roots = if cfg!(target_os = "macos") {
+        vec![PathBuf::from("/Volumes")]
+    } else {
+        vec![
+            PathBuf::from("/media").join(&user),
+            PathBuf::from("/run/media").join(&user),
+            PathBuf::from("/mnt"),
+        ]
+    };
+    let mut drives: Vec<_> = roots
+        .iter()
+        .flat_map(|r| fs::read_dir(r).into_iter().flatten().flatten())
+        // The macOS system volume appears as a symlink to /.
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| Drive {
+            path: e.path(),
+            removable: true,
+        })
+        .collect();
+    drives.sort_by(|a, b| a.path.cmp(&b.path));
+    drives
 }
 pub struct Scan {
     pub files: Vec<PathBuf>,

@@ -20,8 +20,8 @@ impl Lang {
             _ => Self::Ru,
         }
     }
-    pub fn rtl(self) -> bool {
-        self == Self::He
+    pub fn show(self, key: &str) -> String {
+        self.text(key).to_owned()
     }
     pub fn text(self, key: &str) -> &'static str {
         let values=match key{
@@ -39,9 +39,9 @@ impl Lang {
             "scan"=>["Scan drive","סריקת כונן","Найти записи"],
             "records"=>["Recordings","הקלטות","Записи"],
             "ready"=>["Ready · insert an SD card or open a recording","מוכן · הכניסו כרטיס SD או פתחו הקלטה","Готов · вставьте SD-карту или откройте запись"],
-            "empty"=>["Open JDR, IVS or MP4.\r\n\r\nDrop a recording here, or select a drive. The player finds recording folders automatically.","פתחו JDR, IVS או MP4.\r\n\r\nגררו הקלטה לחלון או בחרו כונן. הנגן ימצא את תיקיות ההקלטות אוטומטית.","Откройте JDR, IVS или MP4.\r\n\r\nПеретащите запись в окно или выберите диск. Плеер сам найдёт папки с записями."],
+            "empty"=>["Open JDR, IVS or MP4.\n\nDrop a recording here, or select a drive. The player finds recording folders automatically.","פתחו JDR, IVS או MP4.\n\nגררו הקלטה לחלון או בחרו כונן. הנגן ימצא את תיקיות ההקלטות אוטומטית.","Откройте JDR, IVS или MP4.\n\nПеретащите запись в окно или выберите диск. Плеер сам найдёт папки с записями."],
             "preparing"=>["Preparing recording…","מכין את ההקלטה…","Подготовка записи…"],
-            "preparing_detail"=>["Reading packets and preparing cameras…\r\n\r\nThe original recording stays unchanged.","קורא נתונים ומכין את המצלמות…\r\n\r\nההקלטה המקורית נשמרת ללא שינוי.","Чтение пакетов и подготовка камер…\r\n\r\nИсходная запись остаётся без изменений."],
+            "preparing_detail"=>["Reading packets and preparing cameras…\n\nThe original recording stays unchanged.","קורא נתונים ומכין את המצלמות…\n\nההקלטה המקורית נשמרת ללא שינוי.","Чтение пакетов и подготовка камер…\n\nИсходная запись остаётся без изменений."],
             "playing"=>["Playing · Space: pause · arrows: ±10 s · double-click: full screen","ניגון · רווח: השהיה · חצים: ±10 שנ׳ · לחיצה כפולה: מסך מלא","Воспроизведение · пробел: пауза · стрелки: ±10 с · двойной щелчок: полный экран"],
             "failed"=>["Could not open recording","לא ניתן לפתוח את ההקלטה","Не удалось открыть запись"],
             "error"=>["Playback error","שגיאת ניגון","Ошибка воспроизведения"],
@@ -63,8 +63,21 @@ impl Lang {
             "exported"=>["Cameras exported","המצלמות יוצאו","Камеры сохранены"],
             "mp4"=>["MP4 recording","הקלטת MP4","Запись MP4"],
             "map_unavailable"=>["No GPS or G-sensor data in this recording.","אין בהקלטה זו נתוני GPS או חיישן תאוצה.","В этой записи нет данных GPS и G-сенсора."],
+            "map_subtitle"=>["Route & G-sensor","מסלול וחיישן תאוצה","Маршрут и G-сенсор"],
+            "demo"=>["Demonstration · synthetic route","הדגמה · מסלול מדומה","Демонстрация · вымышленный маршрут"],
+            "fit"=>["Whole route","כל המסלול","Весь маршрут"],
+            "follow"=>["Follow","מעקב","Следовать"],
+            "chart"=>["G-sensor · raw units","חיישן תאוצה · יחידות מקוריות","G-сенсор · исходные единицы"],
+            "hint"=>["Click the graph or route to seek. Map tiles require internet.","לחצו על הגרף או המסלול כדי לדלג בזמן. אריחי המפה דורשים אינטרנט.","Щёлкните по графику или маршруту для перемотки. Карта требует интернета."],
+            "nofix"=>["No valid GPS fix at this time","אין מיקום GPS תקין בזמן זה","Нет достоверных координат в этот момент"],
+            "nogps"=>["This recording has no valid GPS fixes","אין בהקלטה זו מיקומי GPS תקינים","В записи нет достоверных координат GPS"],
+            "nosensor"=>["No G-sensor samples","אין נתוני חיישן תאוצה","Нет данных G-сенсора"],
+            "kmh"=>["km/h","קמ״ש","км/ч"],
+            "fix"=>["GPS position","מיקום GPS","Координаты GPS"],
+            "offline"=>["Map tiles unavailable · route still shown","המפה אינה זמינה · המסלול עדיין מוצג","Карта недоступна · маршрут отображается"],
             _=>["JDR Player","JDR Player","JDR Player"],
         };
         values[self.index()]
     }
 }
+

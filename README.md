@@ -1,10 +1,24 @@
 # GNET / IROAD Player
 
-A Windows x64 dashcam player written in Rust. Open a GNET JDR or IROAD IVS recording directly, review up to three synchronized cameras, and export one MP4 per channel. The player reads source recordings without modifying them.
+A dashcam player for Windows, macOS and Linux written in Rust. Open a GNET JDR or IROAD IVS recording directly, review up to three synchronized cameras, and export one MP4 per channel. The player reads source recordings without modifying them.
 
 ![Three-camera player with video intentionally left blank](docs/player.png)
 
-## Build and run
+## macOS and Linux preview
+
+Extract the archive and open a terminal in the extracted folder. Use macOS on Apple Silicon or Intel, or desktop Linux x86-64 with glibc 2.35 or newer. Install FFmpeg (including libx264 on Linux) and a browser with MP4 playback. Linux uses xdg-open and optionally Zenity for file selection. The macOS binary is ad-hoc signed and has no Apple notarization.
+
+~~~sh
+./jdr-player --help
+./jdr-player "/path/to/recording.jdr"
+./jdr-player --prepare "/path/to/recording.ivs" new-output-folder
+~~~
+
+With no arguments the launcher opens a file picker. A recording opens in the default browser from local files. Use Play, double-click a camera for fullscreen, click the chart to seek or use the MP4 links to save channels. Leave the terminal open and press Enter after viewing to delete the temporary session. Forced termination may leave private files in the temporary directory. The --prepare option keeps the output folder including telemetry. Map tiles use the internet.
+
+The portable preview opens one recording at a time. Linux generates H.264 previews for HEVC dashcam streams, which takes extra time and disk space. Use Safari on macOS for HEVC. Standalone MP4 files require browser codec support. Automatic card scanning, playlists and the native VLC interface are Windows features.
+
+## Windows build and run
 
 Use 64-bit Windows with Rust and Cargo. The tested GNU toolchain needs MinGW-w64 including windres. The MSVC build uses the Microsoft linker to embed the manifest.
 

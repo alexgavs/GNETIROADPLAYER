@@ -1,5 +1,8 @@
 use std::{env, process::Command};
 fn main() {
+    if env::var("CARGO_CFG_TARGET_OS").unwrap() != "windows" {
+        return;
+    }
     println!("cargo:rerun-if-changed=app.manifest");
     if env::var("CARGO_CFG_TARGET_ENV").unwrap() == "msvc" {
         println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");

@@ -1,0 +1,54 @@
+<style>
+body{height:auto;grid-template-rows:64px auto auto 42vh 230px}
+#cameras{display:flex;background:#101416;gap:6px;padding:8px;direction:ltr}
+figure{margin:0;min-width:0;flex:1}video{background:#000;width:100%;height:36vh;object-fit:contain;display:block;cursor:zoom-in}
+video:fullscreen{height:100vh;cursor:zoom-out}figcaption{padding:8px;color:#b9cbce}
+nav{display:flex;align-items:center;gap:14px;padding:10px 18px}input{flex:1;accent-color:#71ccd6}
+select{font:inherit;background:#303c43;color:white;padding:6px}a{color:#83d6e6}
+@media(max-width:700px){#cameras{flex-wrap:wrap}figure{flex-basis:100%}video{height:24vh}}
+</style>
+<section id="cameras"></section>
+<nav><button id="play">▶</button><input id="position" type="range" min="0" max="1" step=".01" value="0" aria-label="Time"><select id="rate" aria-label="Speed"><option>0.5</option><option selected>1</option><option>2</option><option>4</option></select>×
+<select id="language" aria-label="Language"><option>English</option><option>עברית</option><option>Русский</option></select></nav>
+<script>
+document.querySelector('header').after($('cameras'),document.querySelector('nav'));
+document.title='GNET / IROAD Player';
+const recording=window.localRecording;
+state.gps=recording.gps;state.sensor=recording.sensor;
+const tracks=recording.channels.map(([id,offset,proxy],i)=>{
+ const f=document.createElement('figure'),v=document.createElement('video'),c=document.createElement('figcaption'),a=document.createElement('a');
+ v.muted=i!==0;v.playsInline=true;
+ v.onerror=()=>{c.append(' · Codec unavailable');pauseAll()};
+ v.src=(proxy?'preview':'CH')+id+'.mp4';
+ v.ondblclick=()=>document.fullscreenElement?document.exitFullscreen():v.requestFullscreen();
+ a.href='CH'+id+'.mp4';a.download='CH'+id+'.mp4';a.textContent='↓ MP4';
+ c.append('CH'+id+'   ',a);f.append(v,c);$('cameras').append(f);
+ return {v,offset:offset/1000};
+});
+const master=tracks[0],playBtn=$('play'),slider=$('position');
+function pauseAll(){for(const t of tracks)t.v.pause();playBtn.textContent='▶'}
+function toggle(){
+ if(!master.v.paused)return pauseAll();
+ if(master.v.ended)window.seekVideo(0);
+ playBtn.textContent='Ⅱ';
+ for(const {v} of tracks)v.play().catch(pauseAll);
+}
+window.seekVideo=ms=>{for(const {v,offset} of tracks)v.currentTime=Math.max(0,ms/1000-offset)};
+master.v.onended=pauseAll;
+playBtn.onclick=toggle;
+slider.oninput=()=>window.seekVideo(slider.value*1000);
+$('rate').onchange=e=>tracks.forEach(t=>t.v.playbackRate=Number(e.target.value));
+$('language').onchange=e=>{state.language=e.target.selectedIndex;render()};
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target===document.body){e.preventDefault();toggle()}});
+routeFit();
+setInterval(()=>{
+ const time=master.v.currentTime+master.offset;
+ if(Number.isFinite(master.v.duration)){slider.max=master.v.duration+master.offset;state.duration=slider.max*1000}
+ state.time=time*1000;slider.value=time;
+ for(const {v,offset} of tracks.slice(1)){
+   const goal=Math.max(0,time-offset);
+   if(!v.seeking&&goal<v.duration&&Math.abs(v.currentTime-goal)>.2)v.currentTime=goal;
+ }
+ render();
+},250);
+</script>

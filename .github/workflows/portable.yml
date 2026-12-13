@@ -1,0 +1,49 @@
+name: Portable builds
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            package: Linux-x86_64
+          - os: macos-latest
+            package: macOS-universal
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo test --locked && cargo build --release --locked
+      - name: Package and smoke test
+        shell: bash
+        run: |
+          set -eu
+          pkg=GNETIROADPLAYER-${{ matrix.package }}
+          mkdir "$pkg"
+          if [[ "$RUNNER_OS" = macOS ]]; then
+            rustup target add x86_64-apple-darwin aarch64-apple-darwin
+            cargo build --release --locked --target x86_64-apple-darwin --target aarch64-apple-darwin
+            lipo -create target/*-apple-darwin/release/jdr-player -output "$pkg/jdr-player"
+            lipo -verify_arch arm64 x86_64 "$pkg/jdr-player"
+            codesign --force --sign - "$pkg/jdr-player"
+            codesign --verify "$pkg/jdr-player"
+          else
+            cp target/release/jdr-player "$pkg/"
+          fi
+          "$pkg/jdr-player" --help
+          printf 'copy test' > test.mp4
+          "$pkg/jdr-player" --prepare test.mp4 prepared
+          cmp test.mp4 prepared/CH1.mp4
+          grep -q 'window.localRecording=' prepared/player.html
+          if "$pkg/jdr-player" --prepare test.mp4 prepared; then exit 1; fi
+          cp README.md "$pkg/"
+          tar -czf "$pkg.tar.gz" "$pkg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.package }}
+          path: '*.tar.gz'
+          if-no-files-found: error

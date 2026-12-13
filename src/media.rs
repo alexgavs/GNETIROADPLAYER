@@ -1,4 +1,5 @@
 use crate::telemetry::Telemetry;
+#[cfg(windows)]
 use std::os::windows::process::CommandExt;
 use std::{
     fs::{self, File},
@@ -8,6 +9,7 @@ use std::{
 };
 
 pub type Result<T> = std::result::Result<T, String>;
+#[cfg(windows)]
 pub const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 fn u16_at(b: &[u8], p: usize) -> u16 {
@@ -283,20 +285,21 @@ pub fn prepare(source: &Path, dir: &Path, ffmpeg: &Path) -> Result<Prepared> {
         let input = dir.join(format!("ch{ch}.{}", r.codecs[ch]));
         let target = dir.join(format!("CH{}.mp4", ch + 1));
         let mut cmd = Command::new(ffmpeg);
-        cmd.creation_flags(CREATE_NO_WINDOW)
-            .args([
-                "-hide_banner",
-                "-v",
-                "error",
-                "-nostdin",
-                "-n",
-                "-r",
-                &r.fps[ch].to_string(),
-                "-f",
-                r.codecs[ch],
-                "-i",
-            ])
-            .arg(&input);
+        #[cfg(windows)]
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd.args([
+            "-hide_banner",
+            "-v",
+            "error",
+            "-nostdin",
+            "-n",
+            "-r",
+            &r.fps[ch].to_string(),
+            "-f",
+            r.codecs[ch],
+            "-i",
+        ])
+        .arg(&input);
         if let Some(a) = audio_start {
             // Audio packets are shared across camera IDs; concatenate them in file order.
             let audio_seconds = audio_bytes as f64 / (r.audio_rate as f64 * 2.);

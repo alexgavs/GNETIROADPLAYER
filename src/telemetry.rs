@@ -1,3 +1,4 @@
+#[cfg(windows)]
 use std::{
     io::{Read, Write},
     net::{TcpListener, TcpStream},
@@ -7,6 +8,7 @@ use std::{
     },
     time::Duration,
 };
+#[cfg(windows)]
 use windows_sys::Win32::Security::Cryptography::{
     BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG,
 };
@@ -74,6 +76,7 @@ impl Telemetry {
     }
 }
 
+#[cfg(windows)]
 #[derive(Default)]
 pub struct MapState {
     pub demo: bool,
@@ -84,12 +87,14 @@ pub struct MapState {
     pub version: usize,
     pub seek: Option<i64>,
 }
+#[cfg(windows)]
 pub struct MapServer {
     pub state: Arc<Mutex<MapState>>,
     pub url: String,
     stop: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
+#[cfg(windows)]
 impl MapServer {
     pub fn new() -> Result<Self, String> {
         let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
@@ -137,6 +142,7 @@ impl MapServer {
         })
     }
 }
+#[cfg(windows)]
 impl Drop for MapServer {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
@@ -145,13 +151,14 @@ impl Drop for MapServer {
         }
     }
 }
-fn arrays(points: &[[f64; 4]]) -> String {
+pub fn arrays(points: &[[f64; 4]]) -> String {
     points
         .iter()
         .map(|p| format!("[{:.0},{:.7},{:.7},{:.4}]", p[0], p[1], p[2], p[3]))
         .collect::<Vec<_>>()
         .join(",")
 }
+#[cfg(windows)]
 fn respond(
     mut stream: TcpStream,
     host: &str,

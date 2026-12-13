@@ -20,6 +20,8 @@ cargo build --release --locked
 
 Open a recording, drag a file onto the window or select a drive. While idle, the player checks for newly available removable media every five seconds. Folder discovery searches up to four levels deep with a 20,000-entry limit. A failed drive selection clears the previous playback and telemetry.
 
+For a nonstandard folder, select a drive and click **Browse…**. Windows Explorer opens at the drive root. Select a recording at any depth to load the playlist from its folder. If a manual drive scan finds nothing, the file picker opens automatically. Background scans do not open the picker.
+
 Double-click a camera to enter full screen. Double-click again or press Esc to return. With the player focused, use Space to pause and the arrow keys to jump ten seconds. For paired MP4 exports open the forward camera or the file ending in _CH1.mp4.
 
 Choose English, Hebrew or Russian in the upper right. Some technical diagnostics remain in Russian.

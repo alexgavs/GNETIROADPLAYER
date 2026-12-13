@@ -35,6 +35,7 @@ impl Lang {
             "sound_on"=>["Sound on","שמע פעיל","Звук: вкл"],"sound_off"=>["Muted","ללא שמע","Звук: выкл"],
             "map"=>["Map / sensors","מפה / חיישנים","Карта / датчики"],
             "drive"=>["Select drive…","בחירת כונן…","Выберите диск…"],
+            "browse"=>["Browse…","עיון…","Обзор…"],
             "scan"=>["Scan drive","סריקת כונן","Найти записи"],
             "records"=>["Recordings","הקלטות","Записи"],
             "ready"=>["Ready · insert an SD card or open a recording","מוכן · הכניסו כרטיס SD או פתחו הקלטה","Готов · вставьте SD-карту или откройте запись"],

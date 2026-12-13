@@ -44,6 +44,7 @@ const LIST: u16 = 120;
 const SEEK: u16 = 121;
 const MAP: u16 = 110;
 const SCAN: u16 = 111;
+const BROWSE: u16 = 112;
 const LANGUAGE: u16 = 160;
 const DRIVE: u16 = 161;
 const BG: u32 = 0x272321;
@@ -109,7 +110,7 @@ struct App {
     language_box: HWND,
     drive_box: HWND,
     drives: Vec<drives::Drive>,
-    scan: Option<Receiver<drives::Scan>>,
+    scan: Option<(Receiver<drives::Scan>, Option<PathBuf>)>,
     last_drives: Instant,
     auto_seen: Vec<PathBuf>,
     fullscreen: bool,
@@ -223,6 +224,7 @@ impl App {
             (LAYOUT, "layout"),
             (MAP, "map"),
             (SCAN, "scan"),
+            (BROWSE, "browse"),
         ] {
             let label = if [PREV, NEXT, SPEED].contains(&id) {
                 label
@@ -375,9 +377,10 @@ impl App {
         MoveWindow(b(MAP), 462, 17, 154, 32, 1);
         MoveWindow(self.language_box, width - 160, 19, 140, 180, 1);
         let sx = width - side - 8;
-        MoveWindow(self.drive_box, sx, 99, side - 130, 200, 1);
-        MoveWindow(b(SCAN), sx + side - 122, 97, 106, 28, 1);
-        MoveWindow(self.list, sx, 140, side - 16, (height - 440).max(160), 1);
+        MoveWindow(self.drive_box, sx, 99, side - 16, 200, 1);
+        MoveWindow(b(SCAN), sx, 135, 133, 28, 1);
+        MoveWindow(b(BROWSE), sx + 141, 135, 133, 28, 1);
+        MoveWindow(self.list, sx, 175, side - 16, (height - 475).max(60), 1);
         MoveWindow(self.info, sx, height - 280, side - 16, 164, 1);
         MoveWindow(self.slider, 14, height - 106, width - 305, 27, 1);
         MoveWindow(self.time_label, width - 282, height - 102, 260, 25, 1);
@@ -520,7 +523,7 @@ impl App {
             .unwrap_or(0);
         SendMessageW(self.drive_box, CB_SETCURSEL, index, 0);
     }
-    unsafe fn scan_drive(&mut self, root: PathBuf) {
+    unsafe fn scan_drive(&mut self, root: PathBuf, manual: bool) {
         if self.pending.is_some() {
             return;
         }
@@ -543,7 +546,7 @@ impl App {
         }
         text(self.status, self.language.text("scan_progress"));
         let (tx, rx) = mpsc::channel();
-        self.scan = Some(rx);
+        self.scan = Some((rx, manual.then(|| root.clone())));
         std::thread::spawn(move || {
             let _ = tx.send(drives::scan(&root));
         });
@@ -601,6 +604,7 @@ impl App {
             (LAYOUT, "layout"),
             (MAP, "map"),
             (SCAN, "scan"),
+            (BROWSE, "browse"),
         ] {
             text(self.button(id), self.language.text(key));
         }
@@ -697,6 +701,19 @@ impl App {
             w(title).as_ptr(),
             MB_OK | MB_ICONERROR,
         );
+    }
+    unsafe fn browse(&mut self, root: Option<&Path>) {
+        if let Some(path) = root.filter(|p| !p.is_dir()) {
+            self.scan_drive(path.to_owned(), false);
+            return;
+        }
+        // The native dialog pumps WM_TIMER. Defer scan results until it closes.
+        KillTimer(self.hwnd, 1);
+        let chosen = file_dialog(self.hwnd, false, self.language, root);
+        SetTimer(self.hwnd, 1, 100, None);
+        if let Some(path) = chosen {
+            self.open(path);
+        }
     }
     unsafe fn open(&mut self, path: PathBuf) {
         if self.pending.is_some() {
@@ -813,11 +830,7 @@ impl App {
             return;
         }
         match id {
-            OPEN => {
-                if let Some(path) = file_dialog(self.hwnd, false, self.language) {
-                    self.open(path);
-                }
-            }
+            OPEN => self.browse(None),
             PLAY => {
                 if let Some(p) = &self.prepared {
                     if self.vlc.state(self.master()) == 6
@@ -905,7 +918,7 @@ impl App {
             }
             EXPORT => {
                 if let Some(p) = &self.prepared {
-                    if let Some(path) = file_dialog(self.hwnd, true, self.language) {
+                    if let Some(path) = file_dialog(self.hwnd, true, self.language, None) {
                         match export(p, &path) {
                             Ok(n) => text(
                                 self.status,
@@ -948,12 +961,21 @@ impl App {
                     );
                 }
             }
-            SCAN => {
+            SCAN | BROWSE => {
                 let selected = SendMessageW(self.drive_box, CB_GETCURSEL, 0, 0);
-                if selected > 0 {
-                    if let Some(d) = self.drives.get(selected as usize - 1) {
-                        self.scan_drive(d.path.clone());
+                let root = selected
+                    .checked_sub(1)
+                    .and_then(|i| self.drives.get(i as usize))
+                    .map(|d| d.path.clone());
+                if id == BROWSE {
+                    self.browse(root.as_deref());
+                } else if let Some(root) = root {
+                    if !self.auto_seen.contains(&root) {
+                        self.auto_seen.push(root.clone());
                     }
+                    self.scan_drive(root, true);
+                } else {
+                    self.browse(None);
                 }
             }
             _ => {}
@@ -976,14 +998,18 @@ impl App {
                 if let Some(root) = inserted.iter().find(|p| !self.auto_seen.contains(p)) {
                     let root = root.clone();
                     self.auto_seen.push(root.clone());
-                    self.scan_drive(root);
+                    if let Some(i) = self.drives.iter().position(|d| d.path == root) {
+                        SendMessageW(self.drive_box, CB_SETCURSEL, i + 1, 0);
+                    }
+                    self.scan_drive(root, false);
                 }
             }
             self.auto_seen.retain(|p| inserted.contains(p));
         }
-        if let Some(rx) = &self.scan {
+        if let Some((rx, manual_root)) = &self.scan {
             match rx.try_recv() {
                 Ok(result) => {
+                    let manual_root = manual_root.clone();
                     self.scan = None;
                     if let Some(error) = result.error {
                         text(self.status, self.language.text("drive_unavailable"));
@@ -1001,6 +1027,9 @@ impl App {
                                 "scan_empty"
                             }),
                         );
+                        if let Some(root) = manual_root {
+                            self.browse(Some(&root));
+                        }
                     } else {
                         self.files = result.files;
                         self.selected = 0;
@@ -1231,7 +1260,12 @@ fn export(p: &media::Prepared, path: &Path) -> Result<usize, String> {
     }
     Ok(targets.len())
 }
-unsafe fn file_dialog(hwnd: HWND, save: bool, language: Lang) -> Option<PathBuf> {
+unsafe fn file_dialog(
+    hwnd: HWND,
+    save: bool,
+    language: Lang,
+    root: Option<&Path>,
+) -> Option<PathBuf> {
     let mut buffer = vec![0u16; 32768];
     let filter = w(if save {
         "MP4\0*.mp4\0\0"
@@ -1242,6 +1276,13 @@ unsafe fn file_dialog(hwnd: HWND, save: bool, language: Lang) -> Option<PathBuf>
     let mut ofn: OPENFILENAMEW = mem::zeroed();
     ofn.lStructSize = mem::size_of::<OPENFILENAMEW>() as u32;
     ofn.hwndOwner = hwnd;
+    let initial = root.map(|p| w(&p.to_string_lossy()));
+    if let (Some(dir), Some(path)) = (&initial, root) {
+        // Explorer can prefer the last visited directory over lpstrInitialDir.
+        let pattern = w(&format!("{}*.jdr;*.ivs;*.run;*.mp4", path.display()));
+        buffer[..pattern.len()].copy_from_slice(&pattern);
+        ofn.lpstrInitialDir = dir.as_ptr();
+    }
     ofn.lpstrFilter = filter.as_ptr();
     ofn.lpstrFile = buffer.as_mut_ptr();
     ofn.nMaxFile = buffer.len() as u32;

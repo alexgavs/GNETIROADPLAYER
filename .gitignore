@@ -1,0 +1,14 @@
+/target/
+/verification/
+__pycache__/
+*.exe
+*.dll
+*.mp4
+*.jdr
+*.ivs
+*.run
+*.pcm
+*.h264
+*.hevc
+*.log
+.env

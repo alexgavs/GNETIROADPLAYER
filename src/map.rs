@@ -110,8 +110,12 @@ impl Map {
         self.center = [(lo[0] + hi[0]) / 2., (lo[1] + hi[1]) / 2.];
         self.zoom = 17;
         while self.zoom > 2 {
-            let (a, b) = (project(lo[0], lo[1], self.zoom), project(hi[0], hi[1], self.zoom));
-            if (a[0] - b[0]).abs() < size.x as f64 - 120. && (a[1] - b[1]).abs() < size.y as f64 - 120.
+            let (a, b) = (
+                project(lo[0], lo[1], self.zoom),
+                project(hi[0], hi[1], self.zoom),
+            );
+            if (a[0] - b[0]).abs() < size.x as f64 - 120.
+                && (a[1] - b[1]).abs() < size.y as f64 - 120.
             {
                 break;
             }
@@ -119,6 +123,7 @@ impl Map {
         }
     }
     /// Draws the map page; returns a time in ms when the user clicked to seek.
+    #[allow(clippy::too_many_arguments)]
     pub fn ui(
         &mut self,
         ui: &mut egui::Ui,
@@ -160,7 +165,10 @@ impl Map {
         });
         ui.separator();
         let chart_height = 230.;
-        let map_size = vec2(ui.available_width(), (ui.available_height() - chart_height).max(150.));
+        let map_size = vec2(
+            ui.available_width(),
+            (ui.available_height() - chart_height).max(150.),
+        );
         let (response, painter) = ui.allocate_painter(map_size, Sense::click_and_drag());
         let rect = response.rect;
         if self.fitted != version {
@@ -190,15 +198,25 @@ impl Map {
                 }
             }
             let c = project(self.center[0], self.center[1], self.zoom);
-            let (left, top) = (c[0] - rect.width() as f64 / 2., c[1] - rect.height() as f64 / 2.);
+            let (left, top) = (
+                c[0] - rect.width() as f64 / 2.,
+                c[1] - rect.height() as f64 / 2.,
+            );
             let screen = |lat: f64, lon: f64| {
                 let p = project(lat, lon, self.zoom);
-                pos2(rect.left() + (p[0] - left) as f32, rect.top() + (p[1] - top) as f32)
+                pos2(
+                    rect.left() + (p[0] - left) as f32,
+                    rect.top() + (p[1] - top) as f32,
+                )
             };
             let n = 1i64 << self.zoom;
             let painter = painter.with_clip_rect(rect);
-            for ty in (top / 256.).floor() as i64..=((top + rect.height() as f64) / 256.).floor() as i64 {
-                for tx in (left / 256.).floor() as i64..=((left + rect.width() as f64) / 256.).floor() as i64 {
+            for ty in
+                (top / 256.).floor() as i64..=((top + rect.height() as f64) / 256.).floor() as i64
+            {
+                for tx in (left / 256.).floor() as i64
+                    ..=((left + rect.width() as f64) / 256.).floor() as i64
+                {
                     if ty < 0 || ty >= n {
                         continue;
                     }
@@ -230,11 +248,22 @@ impl Map {
                 }
             }
             let line: Vec<_> = data.gps.iter().map(|p| screen(p[1], p[2])).collect();
-            painter.add(egui::Shape::line(line.clone(), Stroke::new(5., Color32::WHITE)));
-            painter.add(egui::Shape::line(line, Stroke::new(3., Color32::from_rgb(0x17, 0x7c, 0x9e))));
+            painter.add(egui::Shape::line(
+                line.clone(),
+                Stroke::new(5., Color32::WHITE),
+            ));
+            painter.add(egui::Shape::line(
+                line,
+                Stroke::new(3., Color32::from_rgb(0x17, 0x7c, 0x9e)),
+            ));
             if let Some(p) = fix {
                 let at = screen(p[1], p[2]);
-                painter.circle(at, 8., Color32::from_rgb(0xef, 0x7f, 0x40), Stroke::new(3., Color32::WHITE));
+                painter.circle(
+                    at,
+                    8.,
+                    Color32::from_rgb(0xef, 0x7f, 0x40),
+                    Stroke::new(3., Color32::WHITE),
+                );
             }
             if response.clicked() {
                 if let Some(click) = response.interact_pointer_pos() {
@@ -256,9 +285,10 @@ impl Map {
             );
         }
         // Controls and readout float over the map.
-        let mut controls = ui.new_child(
-            egui::UiBuilder::new().max_rect(Rect::from_min_size(rect.min + vec2(16., 16.), vec2(420., 36.))),
-        );
+        let mut controls = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(
+            rect.min + vec2(16., 16.),
+            vec2(420., 36.),
+        )));
         controls.horizontal(|ui| {
             if ui.button("+").clicked() {
                 self.zoom = (self.zoom + 1).min(19);
@@ -270,12 +300,20 @@ impl Map {
                 self.follow = false;
                 self.fit(&data.gps, rect.size());
             }
-            if ui.add(egui::Button::new(t("follow")).selected(self.follow)).clicked() {
+            if ui
+                .add(egui::Button::new(t("follow")).selected(self.follow))
+                .clicked()
+            {
                 self.follow = !self.follow;
             }
         });
-        let readout = Rect::from_min_size(pos2(rect.right() - 236., rect.top() + 16.), vec2(220., 96.));
-        ui.painter().rect_filled(readout, 7., Color32::from_rgba_unmultiplied(0x20, 0x28, 0x2e, 0xea));
+        let readout =
+            Rect::from_min_size(pos2(rect.right() - 236., rect.top() + 16.), vec2(220., 96.));
+        ui.painter().rect_filled(
+            readout,
+            7.,
+            Color32::from_rgba_unmultiplied(0x20, 0x28, 0x2e, 0xea),
+        );
         let (speed, coords, status) = match fix {
             Some(p) => (
                 format!("{:.0} {}", p[3], t("kmh")),
@@ -293,7 +331,14 @@ impl Map {
         }
         seek
     }
-    fn chart(&self, ui: &mut egui::Ui, samples: &[[f64; 4]], time: f64, duration: f64, lang: Lang) -> Option<i64> {
+    fn chart(
+        &self,
+        ui: &mut egui::Ui,
+        samples: &[[f64; 4]],
+        time: f64,
+        duration: f64,
+        lang: Lang,
+    ) -> Option<i64> {
         let colors = [
             Color32::from_rgb(0x6d, 0xc7, 0xdd),
             Color32::from_rgb(0xe9, 0xb6, 0x6f),
@@ -316,7 +361,13 @@ impl Map {
         let rect = response.rect;
         ui.small(lang.show("hint"));
         if samples.is_empty() {
-            painter.text(rect.center(), egui::Align2::CENTER_CENTER, lang.show("nosensor"), egui::FontId::proportional(14.), Color32::from_gray(150));
+            painter.text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                lang.show("nosensor"),
+                egui::FontId::proportional(14.),
+                Color32::from_gray(150),
+            );
             return None;
         }
         let max = samples
@@ -326,14 +377,23 @@ impl Map {
             * 1.15;
         for k in 0..5 {
             let y = rect.top() + 8. + (rect.height() - 16.) * k as f32 / 4.;
-            painter.hline(rect.x_range(), y, Stroke::new(1., Color32::from_rgb(0x3a, 0x46, 0x4d)));
+            painter.hline(
+                rect.x_range(),
+                y,
+                Stroke::new(1., Color32::from_rgb(0x3a, 0x46, 0x4d)),
+            );
         }
         let duration = duration.max(1.);
         let x = |ms: f64| rect.left() + (ms / duration) as f32 * rect.width();
         for (axis, color) in colors.iter().enumerate() {
             let points = samples
                 .iter()
-                .map(|p| pos2(x(p[0]), rect.center().y - (p[axis + 1] / max) as f32 * (rect.height() - 16.) / 2.))
+                .map(|p| {
+                    pos2(
+                        x(p[0]),
+                        rect.center().y - (p[axis + 1] / max) as f32 * (rect.height() - 16.) / 2.,
+                    )
+                })
                 .collect();
             painter.add(egui::Shape::line(points, Stroke::new(1.5, *color)));
         }

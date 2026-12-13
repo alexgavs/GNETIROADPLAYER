@@ -45,8 +45,10 @@ impl Telemetry {
             }
         } else if kind == *b"SE" && payload.len() == 12 {
             let axes: Vec<_> = payload
-                .chunks_exact(4)
-                .map(|b| i32::from_le_bytes(b.try_into().unwrap()) as f64)
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|b| i32::from_le_bytes(*b) as f64)
                 .collect();
             if axes.iter().all(|v| v.abs() < 1_000_000.)
                 && !self.sensor.iter().any(|p| (p[0] - ms).abs() < 1.)

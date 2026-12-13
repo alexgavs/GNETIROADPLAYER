@@ -80,4 +80,3 @@ impl Lang {
         values[self.index()]
     }
 }
-

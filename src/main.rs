@@ -177,7 +177,10 @@ fn cli(args: &[std::ffi::OsString]) -> Result<bool, String> {
                         ));
                     }
                     if v.sinks[i].front.lock().unwrap().serial == 0 {
-                        return Err(format!("Channel {} produced no frames for the window", i + 1));
+                        return Err(format!(
+                            "Channel {} produced no frames for the window",
+                            i + 1
+                        ));
                     }
                     println!(
                         "CH{} decoded {:?}, clock={} ms, length={} ms",
@@ -212,12 +215,15 @@ fn main() {
     if let Err(e) = result {
         eprintln!("JDR Player: {e}");
         // Started from Explorer, Finder or a launcher there is no terminal to read.
-        if !args.get(1).is_some_and(|a| a.to_string_lossy().starts_with("--")) {
+        if !args
+            .get(1)
+            .is_some_and(|a| a.to_string_lossy().starts_with("--"))
+        {
             rfd::MessageDialog::new()
-            .set_title("JDR Player")
-            .set_description(&e)
-            .set_level(rfd::MessageLevel::Error)
-            .show();
+                .set_title("JDR Player")
+                .set_description(&e)
+                .set_level(rfd::MessageLevel::Error)
+                .show();
         }
         std::process::exit(1);
     }

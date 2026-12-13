@@ -72,7 +72,11 @@ unsafe extern "C" fn format(
     *pitches = *width * 4;
     *lines = *height;
     let back = &mut *sink.back.get();
-    *back = (vec![0; (*width * *height * 4) as usize], *width as usize, *height as usize);
+    *back = (
+        vec![0; (*width * *height * 4) as usize],
+        *width as usize,
+        *height as usize,
+    );
     1
 }
 unsafe extern "C" fn lock(opaque: P, planes: *mut P) -> P {
@@ -133,7 +137,9 @@ fn candidates() -> Vec<(PathBuf, Option<PathBuf>)> {
         .map(|d| (d.join("libvlc.dll"), Some(d.join("plugins"))))
         .collect()
     } else if cfg!(target_os = "macos") {
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_default();
         [
             exe_dir.join("vlc"),
             exe_dir.join("../Resources/vlc"),
@@ -202,7 +208,10 @@ impl Vlc {
                     .map_err(|_| format!("libVLC: отсутствует {}", $name))?
             };
         }
-        let version = get!("libvlc_get_version", unsafe extern "C" fn() -> *const c_char);
+        let version = get!(
+            "libvlc_get_version",
+            unsafe extern "C" fn() -> *const c_char
+        );
         let version = std::ffi::CStr::from_ptr(version()).to_string_lossy();
         // IROAD ships a development VLC 4 ABI whose clocks still use milliseconds.
         let iroad4 = version.starts_with("4.0.0-dev")
@@ -420,7 +429,11 @@ impl Drop for Vlc {
 }
 
 pub fn ffmpeg() -> Result<PathBuf, String> {
-    let name = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
+    let name = if cfg!(windows) {
+        "ffmpeg.exe"
+    } else {
+        "ffmpeg"
+    };
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let local = exe.parent().unwrap().join(name);
     let mut folders = vec![exe.parent().unwrap().to_owned()];
@@ -436,5 +449,7 @@ pub fn ffmpeg() -> Result<PathBuf, String> {
         .into_iter()
         .map(|f| f.join(name))
         .find(|p| p.is_file())
-        .ok_or_else(|| "FFmpeg не найден. Установите ffmpeg или поместите его рядом с плеером.".into())
+        .ok_or_else(|| {
+            "FFmpeg не найден. Установите ffmpeg или поместите его рядом с плеером.".into()
+        })
 }

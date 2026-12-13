@@ -156,7 +156,11 @@ impl App {
             error_shown: false,
             last_position: 0,
             demo: None,
-            language: std::env::var("JDR_LANG").ok().and_then(|l| l.parse().ok()).map(Lang::from_index).unwrap_or(Lang::Ru),
+            language: std::env::var("JDR_LANG")
+                .ok()
+                .and_then(|l| l.parse().ok())
+                .map(Lang::from_index)
+                .unwrap_or(Lang::Ru),
             drives: Vec::new(),
             drive: 0,
             scan: None,
@@ -242,7 +246,10 @@ impl App {
         }
         let mut dialog = rfd::FileDialog::new()
             .set_title(self.language.text("open"))
-            .add_filter("JDR / IVS / MP4", &["jdr", "ivs", "run", "mp4", "JDR", "IVS", "RUN", "MP4"]);
+            .add_filter(
+                "JDR / IVS / MP4",
+                &["jdr", "ivs", "run", "mp4", "JDR", "IVS", "RUN", "MP4"],
+            );
         if let Some(root) = root {
             dialog = dialog.set_directory(root);
         }
@@ -271,7 +278,11 @@ impl App {
             files.retain(|p| original(p));
         } else {
             files.retain(|p| {
-                let stem = p.file_stem().unwrap_or_default().to_string_lossy().to_lowercase();
+                let stem = p
+                    .file_stem()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_lowercase();
                 !original(p)
                     && !stem.contains("rear-camera")
                     && !stem.ends_with("_ch2")
@@ -298,7 +309,11 @@ impl App {
         let ffmpeg = self.ffmpeg.clone();
         self.status = Msg(
             "preparing",
-            source.file_name().unwrap_or_default().to_string_lossy().into(),
+            source
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into(),
         );
         self.info = Msg::key("preparing_detail");
         let (tx, rx) = mpsc::channel();
@@ -341,8 +356,8 @@ impl App {
                     && p.duration > 0.
                     && self.last_position >= (p.duration * 1000.) as i64 - 200)
             {
-                for i in 0..3 {
-                    if p.videos[i].is_some() {
+                for (i, v) in p.videos.iter().enumerate() {
+                    if v.is_some() {
                         self.vlc.restart(i);
                     }
                 }
@@ -357,7 +372,11 @@ impl App {
     }
     fn step(&mut self, forward: bool) {
         let master = self.master();
-        let offset = self.prepared.as_ref().map(|p| p.offsets[master]).unwrap_or(0);
+        let offset = self
+            .prepared
+            .as_ref()
+            .map(|p| p.offsets[master])
+            .unwrap_or(0);
         let t = unsafe { self.vlc.time(master) } + offset + if forward { 10000 } else { -10000 };
         self.seek(t);
     }
@@ -369,7 +388,10 @@ impl App {
     }
     fn mute(&mut self) {
         self.muted = !self.muted;
-        unsafe { self.vlc.volume(self.master(), if self.muted { 0 } else { 80 }) };
+        unsafe {
+            self.vlc
+                .volume(self.master(), if self.muted { 0 } else { 80 })
+        };
     }
     fn speed(&mut self) {
         self.rate = (self.rate + 1) % RATES.len();
@@ -404,9 +426,10 @@ impl App {
                     format!(": {n} · {}", path.parent().unwrap().display()),
                 )
             }
-            Err(e) if e == "exists" => {
-                self.message(self.language.text("export"), self.language.text("export_exists"))
-            }
+            Err(e) if e == "exists" => self.message(
+                self.language.text("export"),
+                self.language.text("export_exists"),
+            ),
             Err(e) => self.message(self.language.text("export"), &e),
         }
     }
@@ -422,11 +445,18 @@ impl App {
         {
             self.map_open = true;
         } else {
-            self.message(self.language.text("map"), self.language.text("map_unavailable"));
+            self.message(
+                self.language.text("map"),
+                self.language.text("map_unavailable"),
+            );
         }
     }
     fn scan_or_browse(&mut self, browse: bool) {
-        let root = self.drive.checked_sub(1).and_then(|i| self.drives.get(i)).map(|d| d.path.clone());
+        let root = self
+            .drive
+            .checked_sub(1)
+            .and_then(|i| self.drives.get(i))
+            .map(|d| d.path.clone());
         if browse {
             self.browse(root.as_deref());
         } else if let Some(root) = root {
@@ -439,7 +469,11 @@ impl App {
         }
     }
     fn refresh_drives(&mut self) {
-        let previous = self.drive.checked_sub(1).and_then(|i| self.drives.get(i)).map(|d| d.path.clone());
+        let previous = self
+            .drive
+            .checked_sub(1)
+            .and_then(|i| self.drives.get(i))
+            .map(|d| d.path.clone());
         self.drives = drives::list();
         self.drive = previous
             .and_then(|p| self.drives.iter().position(|d| d.path == p))
@@ -459,7 +493,11 @@ impl App {
                 .map(|d| d.path.clone())
                 .collect();
             if self.prepared.is_none() && self.pending.is_none() && self.scan.is_none() {
-                if let Some(root) = inserted.iter().find(|p| !self.auto_seen.contains(p)).cloned() {
+                if let Some(root) = inserted
+                    .iter()
+                    .find(|p| !self.auto_seen.contains(p))
+                    .cloned()
+                {
                     self.auto_seen.push(root.clone());
                     if let Some(i) = self.drives.iter().position(|d| d.path == root) {
                         self.drive = i + 1;
@@ -482,8 +520,11 @@ impl App {
                             &format!("{}\n{error}", self.language.text("drive_unavailable")),
                         );
                     } else if result.files.is_empty() {
-                        self.status =
-                            Msg::key(if result.limited { "scan_partial" } else { "scan_empty" });
+                        self.status = Msg::key(if result.limited {
+                            "scan_partial"
+                        } else {
+                            "scan_empty"
+                        });
                         if let Some(root) = manual_root {
                             self.browse(Some(&root));
                         }
@@ -585,12 +626,14 @@ impl App {
                 continue;
             }
             self.serials[i] = frame.serial;
-            let image = ColorImage::from_rgba_unmultiplied([frame.width, frame.height], &frame.pixels);
+            let image =
+                ColorImage::from_rgba_unmultiplied([frame.width, frame.height], &frame.pixels);
             drop(frame);
             match &mut self.textures[i] {
                 Some(t) => t.set(image, TextureOptions::LINEAR),
                 None => {
-                    self.textures[i] = Some(ctx.load_texture(format!("camera{i}"), image, TextureOptions::LINEAR))
+                    self.textures[i] =
+                        Some(ctx.load_texture(format!("camera{i}"), image, TextureOptions::LINEAR))
                 }
             }
         }
@@ -609,17 +652,28 @@ impl App {
         } else {
             format!("G-sensor: {} XYZ", p.telemetry.sensor.len())
         };
-        let header = self.language.text(if self.files.get(self.selected).is_some_and(|f| !original(f)) {
-            "mp4"
-        } else if p.recovered {
-            "header_bad"
-        } else {
-            "header_good"
-        });
-        Msg("", format!("{}\n\n{header}\n{gps}\n{sensor}", p.description)).show(self.language)
+        let header = self.language.text(
+            if self.files.get(self.selected).is_some_and(|f| !original(f)) {
+                "mp4"
+            } else if p.recovered {
+                "header_bad"
+            } else {
+                "header_good"
+            },
+        );
+        Msg(
+            "",
+            format!("{}\n\n{header}\n{gps}\n{sensor}", p.description),
+        )
+        .show(self.language)
     }
     fn toggle_fullscreen(&mut self, ctx: &egui::Context, ch: usize) {
-        if !self.fullscreen && self.prepared.as_ref().is_some_and(|p| p.videos[ch].is_none()) {
+        if !self.fullscreen
+            && self
+                .prepared
+                .as_ref()
+                .is_some_and(|p| p.videos[ch].is_none())
+        {
             return;
         }
         self.fullscreen = !self.fullscreen;
@@ -668,12 +722,18 @@ impl App {
                 );
             }
         }
-        response.on_hover_cursor(egui::CursorIcon::PointingHand).double_clicked()
+        response
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .double_clicked()
     }
     fn cameras(&mut self, ui: &mut egui::Ui) {
         let area = ui.available_rect_before_wrap();
         let active: Vec<_> = (0..3)
-            .filter(|i| self.prepared.as_ref().is_none_or(|p| p.videos[*i].is_some()))
+            .filter(|i| {
+                self.prepared
+                    .as_ref()
+                    .is_none_or(|p| p.videos[*i].is_some())
+            })
             .collect();
         let (left, top, vw, vh) = (area.left(), area.top(), area.width(), area.height());
         let mut double = None;
@@ -706,7 +766,8 @@ impl App {
         }
     }
     fn button(ui: &mut egui::Ui, width: f32, text: impl Into<String>) -> bool {
-        ui.add_sized([width, 32.], Button::new(text.into())).clicked()
+        ui.add_sized([width, 32.], Button::new(text.into()))
+            .clicked()
     }
     fn toolbar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_centered(|ui| {
@@ -748,7 +809,15 @@ impl App {
         ui.add_enabled_ui(self.pending.is_none(), |ui| {
             let names: Vec<String> = std::iter::once(self.t("drive"))
                 .chain(self.drives.iter().map(|d| {
-                    format!("{}{}", d.path.display(), if d.removable && cfg!(windows) { "  SD / USB" } else { "" })
+                    format!(
+                        "{}{}",
+                        d.path.display(),
+                        if d.removable && cfg!(windows) {
+                            "  SD / USB"
+                        } else {
+                            ""
+                        }
+                    )
                 }))
                 .collect();
             let mut drive = self.drive.min(names.len() - 1);
@@ -766,17 +835,26 @@ impl App {
             }
             ui.horizontal(|ui| {
                 let w = (ui.available_width() - 8.) / 2.;
-                if ui.add_sized([w, 28.], Button::new(self.t("scan"))).clicked() {
+                if ui
+                    .add_sized([w, 28.], Button::new(self.t("scan")))
+                    .clicked()
+                {
                     self.scan_or_browse(false);
                 }
-                if ui.add_sized([w, 28.], Button::new(self.t("browse"))).clicked() {
+                if ui
+                    .add_sized([w, 28.], Button::new(self.t("browse")))
+                    .clicked()
+                {
                     self.scan_or_browse(true);
                 }
             });
         });
         let info_height = 170.;
         egui::Frame::new().fill(PANEL).show(ui, |ui| {
-            ui.set_min_size(vec2(ui.available_width(), (ui.available_height() - info_height - 16.).max(60.)));
+            ui.set_min_size(vec2(
+                ui.available_width(),
+                (ui.available_height() - info_height - 16.).max(60.),
+            ));
             egui::ScrollArea::vertical()
                 .max_height((ui.available_height() - info_height - 16.).max(60.))
                 .auto_shrink(false)
@@ -796,10 +874,13 @@ impl App {
                     }
                 });
         });
-        egui::Frame::new().fill(PANEL).inner_margin(6.).show(ui, |ui| {
-            ui.set_min_size(vec2(ui.available_width(), info_height));
-            ui.label(self.info_text());
-        });
+        egui::Frame::new()
+            .fill(PANEL)
+            .inner_margin(6.)
+            .show(ui, |ui| {
+                ui.set_min_size(vec2(ui.available_width(), info_height));
+                ui.label(self.info_text());
+            });
     }
     fn transport(&mut self, ui: &mut egui::Ui) {
         let duration = if let Some(p) = &self.prepared {
@@ -824,7 +905,11 @@ impl App {
                 self.seek(position as i64);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(format!("{} / {}", clock(position as i64), clock(duration as i64)));
+                ui.label(format!(
+                    "{} / {}",
+                    clock(position as i64),
+                    clock(duration as i64)
+                ));
             });
         });
         ui.add_space(4.);
@@ -848,7 +933,11 @@ impl App {
                 if Self::button(ui, 60., format!("{}×", RATES[self.rate])) {
                     self.speed();
                 }
-                if Self::button(ui, 112., self.t(if self.muted { "sound_off" } else { "sound_on" })) {
+                if Self::button(
+                    ui,
+                    112.,
+                    self.t(if self.muted { "sound_off" } else { "sound_on" }),
+                ) {
                     self.mute();
                 }
             });
@@ -891,9 +980,16 @@ impl App {
             .clone()
             .or(self.prepared.as_ref().map(|p| p.telemetry.clone()))
             .unwrap_or_default();
-        let duration = self.prepared.as_ref().map_or(60000., |p| p.duration * 1000.);
-        let (time, version, lang, demo) =
-            (self.last_position as f64, self.map_version, self.language, self.demo.is_some());
+        let duration = self
+            .prepared
+            .as_ref()
+            .map_or(60000., |p| p.duration * 1000.);
+        let (time, version, lang, demo) = (
+            self.last_position as f64,
+            self.map_version,
+            self.language,
+            self.demo.is_some(),
+        );
         let mut seek = None;
         let mut close = false;
         ctx.show_viewport_immediate(
@@ -920,22 +1016,34 @@ impl App {
     /// JDR_SCREENSHOT=file.png saves the window (and an open map as file-map.png), then quits.
     /// Used for the README pictures and for checking the interface without a screen recorder.
     fn screenshots(&mut self, ctx: &egui::Context) {
-        let Some(path) = std::env::var_os("JDR_SCREENSHOT").map(PathBuf::from) else { return };
+        let Some(path) = std::env::var_os("JDR_SCREENSHOT").map(PathBuf::from) else {
+            return;
+        };
         let elapsed = self.started.elapsed();
         self.map_open |= self.demo.is_some() && self.shots == 0;
         if self.shots == 0 && elapsed > Duration::from_secs(6) {
             self.shots = 1;
             let mut targets = vec![(egui::ViewportId::ROOT, path.clone())];
             if self.map_open {
-                targets.push((egui::ViewportId::from_hash_of("map"), path.with_extension("map.png")));
+                targets.push((
+                    egui::ViewportId::from_hash_of("map"),
+                    path.with_extension("map.png"),
+                ));
             }
             for (id, file) in targets {
                 ctx.send_viewport_cmd_to(
                     id,
                     ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |image| {
                         let [w, h] = image.resolution();
-                        let bytes: Vec<u8> = image.pixels().iter().flat_map(|c| c.to_array()).collect();
-                        if let Err(e) = image::save_buffer(&file, &bytes, w as u32, h as u32, image::ColorType::Rgba8) {
+                        let bytes: Vec<u8> =
+                            image.pixels().iter().flat_map(|c| c.to_array()).collect();
+                        if let Err(e) = image::save_buffer(
+                            &file,
+                            &bytes,
+                            w as u32,
+                            h as u32,
+                            image::ColorType::Rgba8,
+                        ) {
                             eprintln!("screenshot {}: {e}", file.display());
                         }
                     })),
@@ -969,19 +1077,35 @@ impl eframe::App for App {
         } else {
             egui::Panel::top("toolbar")
                 .exact_size(66.)
-                .frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::symmetric(16, 0)))
+                .frame(
+                    egui::Frame::new()
+                        .fill(BG)
+                        .inner_margin(egui::Margin::symmetric(16, 0)),
+                )
                 .show(ui, |ui| self.toolbar(ui));
             egui::Panel::bottom("transport")
                 .exact_size(118.)
-                .frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::symmetric(16, 0)))
+                .frame(
+                    egui::Frame::new()
+                        .fill(BG)
+                        .inner_margin(egui::Margin::symmetric(16, 0)),
+                )
                 .show(ui, |ui| self.transport(ui));
             egui::Panel::right("sidebar")
                 .exact_size(290.)
                 .resizable(false)
-                .frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::symmetric(8, 0)))
+                .frame(
+                    egui::Frame::new()
+                        .fill(BG)
+                        .inner_margin(egui::Margin::symmetric(8, 0)),
+                )
                 .show(ui, |ui| self.sidebar(ui));
             egui::CentralPanel::default()
-                .frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::symmetric(16, 0)))
+                .frame(
+                    egui::Frame::new()
+                        .fill(BG)
+                        .inner_margin(egui::Margin::symmetric(16, 0)),
+                )
                 .show(ui, |ui| self.cameras(ui));
         }
         self.map_window(&ctx);

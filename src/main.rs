@@ -61,29 +61,64 @@ fn mp4_group(source: &Path) -> media::Prepared {
         telemetry: Default::default(),
     }
 }
-fn export(p: &media::Prepared, path: &Path) -> Result<usize, String> {
+/// Copies the prepared MP4 of one camera (1..=3) or of all cameras (0).
+/// One camera goes to `path`; all cameras go to `<stem>_CH<n>.mp4` beside it.
+fn export(
+    videos: &[Option<PathBuf>; 3],
+    path: &Path,
+    camera: usize,
+    mut progress: impl FnMut(u64, u64, &Path),
+) -> Result<usize, String> {
     let parent = path.parent().ok_or("Не выбрана папка")?;
     let stem = path.file_stem().ok_or("Не указано имя")?.to_string_lossy();
-    let targets: Vec<_> = p
-        .videos
+    let targets: Vec<_> = videos
         .iter()
         .enumerate()
+        .filter(|(i, _)| camera == 0 || camera == i + 1)
         .filter_map(|(i, v)| {
-            v.as_ref()
-                .map(|v| (v, parent.join(format!("{stem}_CH{}.mp4", i + 1))))
+            let dst = if camera == 0 {
+                parent.join(format!("{stem}_CH{}.mp4", i + 1))
+            } else {
+                path.with_extension("mp4")
+            };
+            v.clone().map(|v| (v, dst))
         })
         .collect();
+    if targets.is_empty() {
+        return Err("Нет видео выбранной камеры".into());
+    }
     if targets.iter().any(|(_, t)| t.exists()) {
         return Err("exists".into());
     }
+    let total = targets
+        .iter()
+        .map(|(s, _)| fs::metadata(s).map(|m| m.len()).unwrap_or(0))
+        .sum::<u64>()
+        .max(1);
+    let mut done = 0;
+    let mut buf = vec![0; 1 << 20];
     for (src, dst) in &targets {
-        let mut from = fs::File::open(src).map_err(|e| e.to_string())?;
-        let mut to = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(dst)
-            .map_err(|e| e.to_string())?;
-        std::io::copy(&mut from, &mut to).map_err(|e| e.to_string())?;
+        let mut copy = || -> std::io::Result<()> {
+            use std::io::{Read, Write};
+            let mut from = fs::File::open(src)?;
+            let mut to = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(dst)?;
+            loop {
+                let n = from.read(&mut buf)?;
+                if n == 0 {
+                    return to.sync_all();
+                }
+                to.write_all(&buf[..n])?;
+                done += n as u64;
+                progress(done, total, dst);
+            }
+        };
+        if let Err(e) = copy() {
+            let _ = fs::remove_file(dst);
+            return Err(e.to_string());
+        }
     }
     Ok(targets.len())
 }
@@ -226,5 +261,37 @@ fn main() {
                 .show();
         }
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn export_one_or_all_cameras() {
+        let dir = std::env::temp_dir().join(format!("jdr-export-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("src.mp4");
+        fs::write(&src, vec![7u8; 3 << 20]).unwrap();
+        let videos = [Some(src.clone()), None, Some(src)];
+        let mut last = 0;
+        let one = dir.join("00000719_CH3.mp4");
+        assert_eq!(
+            export(&videos, &one, 3, |d, t, _| last = d * 100 / t).unwrap(),
+            1
+        );
+        assert_eq!((fs::metadata(&one).unwrap().len(), last), (3 << 20, 100));
+        assert!(export(&videos, &dir.join("x.mp4"), 2, |_, _, _| {}).is_err());
+        assert_eq!(
+            export(&videos, &dir.join("00000720.mp4"), 0, |_, _, _| {}).unwrap(),
+            2
+        );
+        assert!(dir.join("00000720_CH1.mp4").exists() && !dir.join("00000720_CH2.mp4").exists());
+        assert_eq!(
+            export(&videos, &one, 3, |_, _, _| {}).unwrap_err(),
+            "exists"
+        );
+        fs::remove_dir_all(dir).unwrap();
     }
 }

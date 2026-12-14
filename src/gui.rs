@@ -75,6 +75,13 @@ struct App {
     map_version: usize,
     started: Instant,
     shots: u8,
+    /// Export dialog open with the chosen camera (0 = all).
+    export_choice: Option<usize>,
+    exporting: Option<(Receiver<ExportEvent>, f32, String)>,
+}
+enum ExportEvent {
+    Progress(f32, String),
+    Done(Result<(usize, PathBuf), String>),
 }
 
 pub fn run(args: &[OsString]) -> Result<(), String> {
@@ -176,6 +183,8 @@ impl App {
             map_version: 0,
             started: Instant::now(),
             shots: 0,
+            export_choice: None,
+            exporting: None,
         })
     }
     fn t(&self, key: &str) -> String {
@@ -411,26 +420,140 @@ impl App {
         }
     }
     fn export(&mut self) {
+        if self.prepared.is_some() && self.exporting.is_none() {
+            self.export_choice = Some(self.layout);
+        }
+    }
+    fn start_export(&mut self, camera: usize) {
         let Some(p) = &self.prepared else { return };
-        let Some(path) = rfd::FileDialog::new()
+        let source = self.files.get(self.selected).cloned();
+        let stem = source
+            .as_ref()
+            .and_then(|f| f.file_stem())
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "recording".into());
+        let name = if camera == 0 {
+            format!("{stem}.mp4")
+        } else {
+            format!("{stem}_CH{camera}.mp4")
+        };
+        let mut dialog = rfd::FileDialog::new()
             .set_title(self.language.text("export"))
             .add_filter("MP4", &["mp4"])
-            .save_file()
-        else {
+            .set_file_name(name);
+        if let Some(dir) = source.as_ref().and_then(|f| f.parent()) {
+            dialog = dialog.set_directory(dir);
+        }
+        let Some(path) = dialog.save_file() else {
             return;
         };
-        match crate::export(p, &path) {
-            Ok(n) => {
-                self.status = Msg(
-                    "exported",
-                    format!(": {n} · {}", path.parent().unwrap().display()),
-                )
+        let videos = p.videos.clone();
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let result = crate::export(&videos, &path, camera, |done, total, dst| {
+                let name = dst.file_name().unwrap_or_default().to_string_lossy();
+                let _ = tx.send(ExportEvent::Progress(
+                    done as f32 / total as f32,
+                    name.into_owned(),
+                ));
+            });
+            let _ = tx.send(ExportEvent::Done(result.map(|n| (n, path))));
+        });
+        self.exporting = Some((rx, 0., String::new()));
+    }
+    fn export_windows(&mut self, ctx: &egui::Context) {
+        if let Some((rx, fraction, name)) = &mut self.exporting {
+            let mut done = None;
+            while let Ok(event) = rx.try_recv() {
+                match event {
+                    ExportEvent::Progress(f, n) => (*fraction, *name) = (f, n),
+                    ExportEvent::Done(r) => done = Some(r),
+                }
             }
-            Err(e) if e == "exists" => self.message(
-                self.language.text("export"),
-                self.language.text("export_exists"),
-            ),
-            Err(e) => self.message(self.language.text("export"), &e),
+            let (fraction, name) = (*fraction, name.clone());
+            egui::Modal::new(egui::Id::unique("exporting")).show(ctx, |ui| {
+                ui.set_width(420.);
+                ui.heading(self.language.text("exporting"));
+                ui.label(&name);
+                ui.add(
+                    egui::ProgressBar::new(fraction)
+                        .show_percentage()
+                        .desired_height(22.),
+                );
+            });
+            ctx.request_repaint_after(Duration::from_millis(50));
+            match done {
+                Some(Ok((n, path))) => {
+                    self.exporting = None;
+                    self.status = Msg(
+                        "exported",
+                        format!(": {n} · {}", path.parent().unwrap_or(&path).display()),
+                    );
+                }
+                Some(Err(e)) => {
+                    self.exporting = None;
+                    if e == "exists" {
+                        self.message(
+                            self.language.text("export"),
+                            self.language.text("export_exists"),
+                        );
+                    } else {
+                        self.message(self.language.text("export"), &e);
+                    }
+                }
+                None => {}
+            }
+            return;
+        }
+        let Some(mut choice) = self.export_choice else {
+            return;
+        };
+        let videos = self
+            .prepared
+            .as_ref()
+            .map(|p| p.videos.clone())
+            .unwrap_or_default();
+        let mut action = None;
+        // BG fill: radio circles use PANEL and would vanish on a PANEL window.
+        let frame = egui::Frame::popup(&ctx.global_style()).fill(BG);
+        let modal = egui::Modal::new(egui::Id::unique("export"))
+            .frame(frame)
+            .show(ctx, |ui| {
+                ui.set_width(380.);
+                ui.heading(self.language.text("export_which"));
+                ui.add_space(6.);
+                ui.radio_value(&mut choice, 0, self.language.text("all_cameras"));
+                let names = ["front", "camera2", "camera3"];
+                for i in 0..3 {
+                    ui.add_enabled_ui(videos[i].is_some(), |ui| {
+                        ui.radio_value(
+                            &mut choice,
+                            i + 1,
+                            format!("CH{}   {}", i + 1, self.language.text(names[i])),
+                        );
+                    });
+                }
+                ui.add_space(10.);
+                ui.horizontal(|ui| {
+                    if Self::button(ui, 150., self.t("save")) {
+                        action = Some(true);
+                    }
+                    if Self::button(ui, 120., self.t("cancel")) {
+                        action = Some(false);
+                    }
+                });
+            });
+        if modal.should_close() {
+            action.get_or_insert(false);
+        }
+        self.export_choice = Some(choice);
+        match action {
+            Some(true) => {
+                self.export_choice = None;
+                self.start_export(choice);
+            }
+            Some(false) => self.export_choice = None,
+            None => {}
         }
     }
     fn telemetry(&self) -> Option<&Telemetry> {
@@ -1066,7 +1189,9 @@ impl eframe::App for App {
         self.tick();
         self.upload_frames(&ctx);
         self.keys(&ctx);
-        if ctx.input(|i| i.viewport().close_requested()) && self.pending.is_some() {
+        if ctx.input(|i| i.viewport().close_requested())
+            && (self.pending.is_some() || self.exporting.is_some())
+        {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             self.message(self.language.text("preparing"), self.language.text("wait"));
         }
@@ -1108,6 +1233,7 @@ impl eframe::App for App {
                 )
                 .show(ui, |ui| self.cameras(ui));
         }
+        self.export_windows(&ctx);
         self.map_window(&ctx);
         self.screenshots(&ctx);
         ctx.request_repaint_after(Duration::from_millis(100));

@@ -75,6 +75,11 @@ impl Lang {
             "kmh"=>["km/h","קמ״ש","км/ч"],
             "fix"=>["GPS position","מיקום GPS","Координаты GPS"],
             "offline"=>["Map tiles unavailable · route still shown","המפה אינה זמינה · המסלול עדיין מוצג","Карта недоступна · маршрут отображается"],
+            "export_which"=>["Which camera to export?","איזו מצלמה לייצא?","Какую камеру сохранить?"],
+            "all_cameras"=>["All cameras (one file per camera)","כל המצלמות (קובץ לכל מצלמה)","Все камеры (по файлу на камеру)"],
+            "save"=>["Save…","שמירה…","Сохранить…"],
+            "cancel"=>["Cancel","ביטול","Отмена"],
+            "exporting"=>["Exporting MP4…","מייצא MP4…","Сохранение MP4…"],
             _=>["JDR Player","JDR Player","JDR Player"],
         };
         values[self.index()]

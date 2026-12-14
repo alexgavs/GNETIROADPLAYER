@@ -14,7 +14,7 @@ The player opens the same native window on Windows, macOS and Linux. It needs li
 | macOS (Apple Silicon or Intel) | VLC.app in /Applications or ~/Applications (`brew install --cask vlc`) | `brew install ffmpeg` |
 | Linux x86-64 | the vlc / libvlc5 package | the ffmpeg package |
 
-The macOS app is ad-hoc signed and has no Apple notarization. On first launch, right-click it and choose Open.
+The macOS app is ad-hoc signed and has no Apple notarization. On first launch, right-click it and choose Open. To build the app locally run `./macos-app.sh`; it writes target/JDR Player.app (universal, ad-hoc signed).
 
 ## Build and run
 
@@ -50,6 +50,7 @@ Both screenshots use --demo with empty camera panes and synthetic telemetry. Map
 | GNET L2 | H.264 | 1452 / 1450 |
 | IROAD X10 IVS | HEVC | 1877 / 625 |
 | GNET with missing header | HEVC | 1646 / 1646 / 1646 |
+| GNET with missing header, second file | HEVC | 1636 / 1635 / 1636 |
 
 The ten exported video streams passed full FFmpeg decoding, frame-count and codec checks. All had an audio track. The local verification script requires the corresponding private fixtures, Python, ffprobe and FFmpeg. No recordings or vendor binaries are included.
 
